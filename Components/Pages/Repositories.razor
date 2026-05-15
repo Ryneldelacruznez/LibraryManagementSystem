@@ -1,0 +1,74 @@
+@page "/repositories"
+@using LibraryManagementSystem.Features.Data.Models
+@inject LibraryManagementSystem.Features.Services.Interfaces.IRepositoryService RepositoryService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Repositories</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-6">
+    <MudText Typo="Typo.h4" Class="mb-4">Repositories</MudText>
+
+    <MudPaper Class="pa-4 mb-4">
+        <MudForm @ref="_form">
+            <MudTextField T="string" Label="Name" @bind-Value="_newRepo.Name" Required="true" />
+            <MudTextField T="string" Label="Description" @bind-Value="_newRepo.Description" />
+            <MudTextField T="string" Label="Url" @bind-Value="_newRepo.Url" />
+            <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateRepo">Add Repository</MudButton>
+        </MudForm>
+    </MudPaper>
+
+    @if (_repos == null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else if (!_repos.Any())
+    {
+        <MudAlert Severity="Severity.Info">No repositories added yet.</MudAlert>
+    }
+    else
+    {
+        <MudList T="Repository">
+            @foreach (var r in _repos)
+            {
+                <MudListItem T="Repository" Item="r">
+                    <div class="d-flex justify-space-between align-center" style="width:100%">
+                        <div>
+                            <MudText Typo="Typo.subtitle1">@r.Name</MudText>
+                            <MudText Typo="Typo.caption">@r.Description</MudText>
+                            @if (!string.IsNullOrEmpty(r.Url))
+                            {
+                                <div><MudLink Href="@r.Url" Target="_blank">Open</MudLink></div>
+                            }
+                        </div>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="() => DeleteRepo(r.Id)">Delete</MudButton>
+                    </div>
+                </MudListItem>
+            }
+        </MudList>
+    }
+</MudContainer>
+
+@code {
+    private List<Repository>? _repos;
+    private Repository _newRepo = new();
+    private MudForm? _form;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _repos = await RepositoryService.GetAllAsync();
+    }
+
+    private async Task CreateRepo()
+    {
+        if (string.IsNullOrWhiteSpace(_newRepo.Name)) return;
+        await RepositoryService.CreateAsync(_newRepo);
+        _newRepo = new Repository();
+        _repos = await RepositoryService.GetAllAsync();
+    }
+
+    private async Task DeleteRepo(int id)
+    {
+        await RepositoryService.DeleteAsync(id);
+        _repos = await RepositoryService.GetAllAsync();
+    }
+}

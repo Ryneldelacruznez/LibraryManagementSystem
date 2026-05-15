@@ -1,0 +1,98 @@
+@using MudBlazor
+@using LibraryManagementSystem.Features.Data.Models
+@using LibraryManagementSystem.Features.Services.Interfaces
+@using LibraryManagementSystem.Services.Auth
+@inject IBorrowService BorrowService
+@inject IBookService BookService
+@inject IAuthService AuthService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudSelect T="int" Label="Book" @bind-Value="_bookId" Variant="Variant.Outlined" Class="mb-4">
+            @foreach (var book in _availableBooks)
+            {
+                <MudSelectItem Value="@book.Id">@book.Title</MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudSelect T="int" Label="User" @bind-Value="_userId" Variant="Variant.Outlined" Class="mb-4">
+            @foreach (var user in _users)
+            {
+                <MudSelectItem Value="@user.Id">@user.Email</MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudNumericField T="int" Label="Quantity" @bind-Value="_borrowQuantity" Min="1" Max="@GetMaxAvailable()" Variant="Variant.Outlined" Class="mb-4" HelperText="@GetHelperText()" />
+
+        @if (!_availableBooks.Any())
+        {
+            <MudAlert Severity="Severity.Warning">No available books found.</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="HandleSubmit" Disabled="@(!_availableBooks.Any())">Create Borrow</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private int _bookId;
+    private int _userId;
+    private int _borrowQuantity = 1;
+    private List<Book> _availableBooks = new();
+    private List<User> _users = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var allBooks = await BookService.GetBooksAsync();
+        _availableBooks = allBooks.Where(b => b.Quantity > 0).ToList();
+        _users = await AuthService.GetUsersAsync();
+
+        if (_availableBooks.Any()) _bookId = _availableBooks.First().Id;
+        if (_users.Any()) _userId = _users.First().Id;
+    }
+
+    private int GetMaxAvailable()
+    {
+        var book = _availableBooks.FirstOrDefault(b => b.Id == _bookId);
+        return book?.Quantity ?? 0;
+    }
+
+    private string GetHelperText()
+    {
+        var max = GetMaxAvailable();
+        return $"Available: {max}";
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (_bookId == 0 || _userId == 0)
+        {
+            Snackbar.Add("Please select both a book and a user", Severity.Warning);
+            return;
+        }
+
+        var maxAvailable = GetMaxAvailable();
+        if (_borrowQuantity > maxAvailable)
+        {
+            Snackbar.Add($"Only {maxAvailable} copies available", Severity.Warning);
+            return;
+        }
+
+        var success = await BorrowService.CreateBorrowAsync(_bookId, _userId, _borrowQuantity);
+        if (success)
+        {
+            Snackbar.Add("Borrow created successfully", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        else
+        {
+            Snackbar.Add("Failed to create borrow", Severity.Error);
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

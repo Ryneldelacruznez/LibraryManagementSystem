@@ -1,0 +1,120 @@
+@using MudBlazor
+@using LibraryManagementSystem.Features.Data.Models
+@using LibraryManagementSystem.Features.Services.Interfaces
+@inject IBookService BookService
+@inject ISnackbar Snackbar
+@inject NavigationManager NavigationManager
+
+<MudDialog>
+    <DialogContent>
+        <EditForm Model="@_model" OnValidSubmit="HandleSubmit">
+            <DataAnnotationsValidator />
+            <MudTextField T="string" Label="Title" @bind-Value="_model.Title" For="@(() => _model.Title)" Variant="Variant.Outlined" Class="mb-4" />
+            
+            <MudNumericField T="int" Label="Quantity" @bind-Value="_model.Quantity" Min="0" Variant="Variant.Outlined" Class="mb-4" />
+
+            <MudAutocomplete T="string" Label="Author" @bind-Value="_authorName" 
+                            SearchFunc="@SearchAuthors"
+                            Variant="Variant.Outlined" Class="mb-4"
+                            ResetValueOnEmptyText="true"
+                            CoerceText="true" CoerceValue="false"
+                            AdornmentIcon="@Icons.Material.Filled.Search" AdornmentColor="Color.Primary" />
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="HandleSubmit">@(_isEdit ? "Update" : "Add")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public Book? Book { get; set; }
+
+    private Book _model = new();
+    private string _authorName = "";
+    private List<Author> _allAuthors = new();
+    private bool _isEdit => Book != null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allAuthors = await BookService.GetAuthorsAsync();
+
+        if (_isEdit && Book != null)
+        {
+            _model = new Book
+            {
+                Id = Book.Id,
+                Title = Book.Title,
+                AuthorId = Book.AuthorId,
+                Quantity = Book.Quantity,
+                CreatedAt = Book.CreatedAt
+            };
+            
+            _authorName = _allAuthors.FirstOrDefault(a => a.Id == Book.AuthorId)?.Name ?? "";
+        }
+    }
+
+    private async Task<IEnumerable<string>> SearchAuthors(string value, CancellationToken token)
+    {
+        // if text is null or empty, show all authors
+        if (string.IsNullOrEmpty(value))
+            return _allAuthors.Select(a => a.Name ?? "").ToList();
+
+        return _allAuthors
+            .Where(x => x.Name != null && x.Name.Contains(value, StringComparison.InvariantCultureIgnoreCase))
+            .Select(x => x.Name!)
+            .ToList();
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (string.IsNullOrWhiteSpace(_authorName))
+        {
+            Snackbar.Add("Author is required", Severity.Warning);
+            return;
+        }
+
+        // Find or create author
+        var author = await BookService.GetAuthorByNameAsync(_authorName);
+        if (author == null)
+        {
+            author = new Author { Name = _authorName };
+            await BookService.AddAuthorAsync(author);
+            // Refresh author to get ID
+            author = await BookService.GetAuthorByNameAsync(_authorName);
+        }
+
+        if (author == null)
+        {
+            Snackbar.Add("Could not resolve author", Severity.Error);
+            return;
+        }
+
+        _model.AuthorId = author.Id;
+
+        bool success;
+        if (_isEdit)
+        {
+            success = await BookService.UpdateBookAsync(_model);
+            if (success) Snackbar.Add("Book updated successfully", Severity.Success);
+        }
+        else
+        {
+            success = await BookService.AddBookAsync(_model);
+            if (success) Snackbar.Add("Book added successfully", Severity.Success);
+        }
+
+        if (success)
+        {
+            MudDialog.Close(DialogResult.Ok(true));
+            NavigationManager.NavigateTo("/authors");
+        }
+        else
+        {
+            Snackbar.Add("An error occurred", Severity.Error);
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

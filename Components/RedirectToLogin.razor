@@ -1,0 +1,23 @@
+@inject NavigationManager Navigation
+
+<p>Redirecting to login...</p>
+
+@code {
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // include the returnUrl so after login the user can be redirected back
+            var returnUrl = Navigation.ToBaseRelativePath(Navigation.Uri);
+            if (string.IsNullOrEmpty(returnUrl))
+            {
+                Navigation.NavigateTo("/login", true);
+            }
+            else
+            {
+                var encoded = Uri.EscapeDataString("/" + returnUrl);
+                Navigation.NavigateTo($"/login?returnUrl={encoded}", true);
+            }
+        }
+    }
+}

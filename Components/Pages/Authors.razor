@@ -1,0 +1,115 @@
+@page "/authors"
+@using LibraryManagementSystem.Features.Data.Models
+@using LibraryManagementSystem.Features.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@using LibraryManagementSystem.Components.Dialogs
+@attribute [Authorize]
+@inject IBookService BookService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Manage Authors</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-8">
+    <div class="d-flex align-center justify-space-between mb-6">
+        <MudText Typo="Typo.h3">Authors</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAddAuthorDialog">Add New Author</MudButton>
+    </div>
+
+    <MudTable Items="_authors" Hover="true" Breakpoint="Breakpoint.Sm" Loading="_loading" Elevation="4" Class="rounded-lg">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Created At</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Name">@context.Name</MudTd>
+            <MudTd DataLabel="Created At">@context.CreatedAt.ToLocalTime().ToString("g")</MudTd>
+            <MudTd DataLabel="Actions">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Info" Size="Size.Small" OnClick="@(() => OpenEditAuthorDialog(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => DeleteAuthor(context.Id))" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No authors found.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<Author> _authors = new();
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAuthors();
+    }
+
+    private async Task LoadAuthors()
+    {
+        _loading = true;
+        _authors = await BookService.GetAuthorsAsync();
+        _loading = false;
+    }
+
+    private async Task OpenAddAuthorDialog()
+    {
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<AddEditAuthorDialog>("Add New Author", options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled && result.Data is Author newAuthor)
+        {
+            var success = await BookService.AddAuthorAsync(newAuthor);
+            if (success)
+            {
+                Snackbar.Add("Author added successfully", Severity.Success);
+                await LoadAuthors();
+            }
+            else
+            {
+                Snackbar.Add("Failed to add author", Severity.Error);
+            }
+        }
+    }
+
+    private async Task OpenEditAuthorDialog(Author author)
+    {
+        var parameters = new DialogParameters { ["Author"] = author };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<AddEditAuthorDialog>("Edit Author", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled && result.Data is Author updatedAuthor)
+        {
+            var success = await BookService.UpdateAuthorAsync(updatedAuthor);
+            if (success)
+            {
+                Snackbar.Add("Author updated successfully", Severity.Success);
+                await LoadAuthors();
+            }
+            else
+            {
+                Snackbar.Add("Failed to update author", Severity.Error);
+            }
+        }
+    }
+
+    private async Task DeleteAuthor(int id)
+    {
+        var result = await DialogService.ShowMessageBoxAsync("Delete Author", "Are you sure you want to delete this author?", "Delete", "Cancel");
+        if (result == true)
+        {
+            var success = await BookService.DeleteAuthorAsync(id);
+            if (success)
+            {
+                Snackbar.Add("Author deleted successfully", Severity.Success);
+                await LoadAuthors();
+            }
+            else
+            {
+                Snackbar.Add("Failed to delete author", Severity.Error);
+            }
+        }
+    }
+}

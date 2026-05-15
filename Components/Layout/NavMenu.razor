@@ -1,0 +1,15 @@
+
+<MudNavMenu>
+    <MudNavLink Href="/dashboard" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
+    <MudNavLink Href="/books" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Book">Books</MudNavLink>
+    <MudNavLink Href="/borrows" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.LibraryBooks">Borrows</MudNavLink>
+    <MudNavLink Href="/authors" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Person">Authors</MudNavLink>
+    
+    <AuthorizeView Roles="Admin">
+        <MudNavGroup Title="Settings" Icon="@Icons.Material.Filled.Settings" Expanded="true">
+            <MudNavLink Href="/users" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Person">Users</MudNavLink>
+        </MudNavGroup>
+    </AuthorizeView>
+</MudNavMenu>
+
+

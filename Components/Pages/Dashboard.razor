@@ -1,0 +1,132 @@
+@page "/dashboard"
+@using LibraryManagementSystem.Features.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
+@attribute [Authorize]
+@inject IDashboardService DashboardService
+@inject NavigationManager NavigationManager
+@inject CustomAuthStateProvider AuthStateProvider   
+
+<PageTitle>Dashboard</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-8">
+    <MudText Typo="Typo.h3" Class="mb-6">Dashboard</MudText>
+
+    <MudGrid>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="4" Class="pa-4 rounded-lg border-l-4 border-primary">
+                <div class="d-flex align-center">
+                    <MudIcon Icon="@Icons.Material.Filled.People" Color="Color.Primary" Size="Size.Large" Class="mr-4" />
+                    <div>
+                        <MudText Typo="Typo.subtitle2" Color="Color.Secondary">Total Users</MudText>
+                        <MudText Typo="Typo.h4">@_stats.UsersCount</MudText>
+                    </div>
+                </div>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="4" Class="pa-4 rounded-lg border-l-4 border-info cursor-pointer" @onclick="@(() => NavigationManager.NavigateTo("/books"))">
+                <div class="d-flex align-center">
+                    <MudIcon Icon="@Icons.Material.Filled.MenuBook" Color="Color.Info" Size="Size.Large" Class="mr-4" />
+                    <div>
+                        <MudText Typo="Typo.subtitle2" Color="Color.Secondary">Total Books</MudText>
+                        <MudText Typo="Typo.h4">@_stats.BooksCount</MudText>
+                    </div>
+                </div>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="4" Class="pa-4 rounded-lg border-l-4 border-warning cursor-pointer" @onclick="@(() => NavigationManager.NavigateTo("/borrows"))">
+                <div class="d-flex align-center">
+                    <MudIcon Icon="@Icons.Material.Filled.Assignment" Color="Color.Warning" Size="Size.Large" Class="mr-4" />
+                    <div>
+                        <MudText Typo="Typo.subtitle2" Color="Color.Secondary">Active Borrows</MudText>
+                        <MudText Typo="Typo.h4">@_stats.ActiveBorrowsCount</MudText>
+                    </div>
+                </div>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="4" Class="pa-4 rounded-lg border-l-4 border-success cursor-pointer" @onclick="@(() => NavigationManager.NavigateTo("/authors"))">
+                <div class="d-flex align-center">
+                    <MudIcon Icon="@Icons.Material.Filled.PersonOutline" Color="Color.Success" Size="Size.Large" Class="mr-4" />
+                    <div>
+                        <MudText Typo="Typo.subtitle2" Color="Color.Secondary">Authors</MudText>
+                        <MudText Typo="Typo.h4">@_stats.AuthorsCount</MudText>
+                    </div>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="12">
+            <MudCard Elevation="4" Class="rounded-lg">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6">Recent Activity</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    @if (_activities == null)
+                    {
+                        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-7" />
+                    }
+                    else if (!_activities.Any())
+                    {
+                        <MudAlert Severity="Severity.Info">No recent activity found.</MudAlert>
+                    }
+                    else
+                    {
+                        <MudTable Items="_activities" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Dense="true">
+                            <HeaderContent>
+                                <MudTh>User</MudTh>
+                                <MudTh>Action</MudTh>
+                                <MudTh>When</MudTh>
+                            </HeaderContent>
+                            <RowTemplate Context="activity">
+                                <MudTd DataLabel="User">@activity.User</MudTd>
+                                <MudTd DataLabel="Action">
+                                    <MudChip T="string" Color="Color.Info" Size="Size.Small" Variant="Variant.Text">@activity.Action</MudChip>
+                                </MudTd>
+                                <MudTd DataLabel="When">@GetTimeAgo(activity.When)</MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    }
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+<style>
+    .border-l-4 {
+        border-left-width: 4px !important;
+    }
+    .gap-4 {
+        gap: 1rem;
+    }
+    .cursor-pointer {
+        cursor: pointer;
+    }
+</style>
+
+@code {
+
+    private DashboardStats _stats = new();
+    private List<RecentActivity>? _activities;
+
+    protected override async Task OnInitializedAsync()
+     {
+         _stats = await DashboardService.GetStatsAsync();
+         _activities = await DashboardService.GetRecentActivitiesAsync();
+     }
+
+
+    private string GetTimeAgo(DateTime dateTime)
+    {
+        var span = DateTime.UtcNow - dateTime;
+        if (span.TotalDays > 1) return $"{(int)span.TotalDays} days ago";
+        if (span.TotalHours > 1) return $"{(int)span.TotalHours} hours ago";
+        if (span.TotalMinutes > 1) return $"{(int)span.TotalMinutes} minutes ago";
+        return "Just now";
+    }
+}

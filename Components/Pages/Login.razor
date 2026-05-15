@@ -1,0 +1,95 @@
+@page "/login"
+@layout AuthLayout
+@inject IAuthService AuthService
+@inject CustomAuthStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@using Microsoft.AspNetCore.WebUtilities
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-16">
+    <MudPaper Elevation="4" Class="pa-8 rounded-lg">
+        <div class="d-flex flex-column align-center mb-6">
+            <MudIcon Icon="@Icons.Material.Filled.LocalLibrary" Color="Color.Primary" Size="Size.Large" />
+            <MudText Typo="Typo.h4" Class="mt-2">City Library</MudText>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">Member Login</MudText>
+        </div>
+
+        <EditForm Model="@_loginModel" OnValidSubmit="HandleLogin">
+            <DataAnnotationsValidator />
+            
+            <MudTextField T="string" Label="Email" @bind-Value="_loginModel.Email" 
+                          For="@(() => _loginModel.Email)" Variant="Variant.Outlined" 
+                          FullWidth="true" Class="mb-4" Adornment="Adornment.Start" 
+                          AdornmentIcon="@Icons.Material.Filled.Email" />
+            
+            <MudTextField T="string" Label="Password" @bind-Value="_loginModel.Password" 
+                          For="@(() => _loginModel.Password)" InputType="InputType.Password" 
+                          Variant="Variant.Outlined" FullWidth="true" Class="mb-4" 
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Lock" />
+
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-4">@_errorMessage</MudAlert>
+            }
+
+            @if (_registeredSuccess)
+            {
+                <MudAlert Severity="Severity.Success" Class="mb-4">Registration successful. Please login.</MudAlert>
+            }
+
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" 
+                       FullWidth="true" Size="Size.Large" Class="mt-2">Login</MudButton>
+
+            <MudDivider Class="my-6" />
+
+            <MudText Align="Align.Center">
+                Don't have an account? <MudLink Href="/register">Register</MudLink>
+            </MudText>
+        </EditForm>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private LoginModel _loginModel = new();
+    private string? _errorMessage;
+    private string? _returnUrl;
+    private bool _registeredSuccess;
+
+    private async Task HandleLogin()
+    {
+        _errorMessage = null;
+        var user = await AuthService.AuthenticateAsync(_loginModel.Email!, _loginModel.Password!);
+        if (user != null)
+        {
+            // set authentication state and navigate to dashboard
+            await AuthStateProvider.Login(user.Email!, user.Role ?? "User");
+            
+            // if returnUrl provided, navigate back; otherwise go to dashboard
+            if (!string.IsNullOrEmpty(_returnUrl) && _returnUrl.StartsWith("/"))
+            {
+                NavigationManager.NavigateTo(_returnUrl);
+            }
+            else
+            {
+                NavigationManager.NavigateTo("/dashboard");
+            }
+        }
+        else
+        {
+            _errorMessage = "Invalid email or password.";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
+        var qp = QueryHelpers.ParseQuery(uri.Query);
+        if (qp.TryGetValue("returnUrl", out var rv))
+        {
+            _returnUrl = rv;
+        }
+        if (qp.TryGetValue("registered", out var reg))
+        {
+            _registeredSuccess = reg == "true";
+        }
+    }
+}

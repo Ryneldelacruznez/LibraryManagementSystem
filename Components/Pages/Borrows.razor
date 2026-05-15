@@ -1,0 +1,105 @@
+@page "/borrows"
+@using LibraryManagementSystem.Features.Data.Models
+@using LibraryManagementSystem.Features.Services.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@using LibraryManagementSystem.Components.Dialogs
+@using System.Security.Claims
+@attribute [Authorize]
+@inject IBorrowService BorrowService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Manage Borrows</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-8">
+    <div class="d-flex align-center justify-space-between mb-6">
+        <MudText Typo="Typo.h3">Book Borrows</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateBorrowDialog">New Borrow</MudButton>
+    </div>
+
+    <MudTable Items="_borrows" Hover="true" Breakpoint="Breakpoint.Sm" Loading="_loading" Elevation="4" Class="rounded-lg">
+        <HeaderContent>
+            <MudTh>Book</MudTh>
+            <MudTh>User</MudTh>
+            <MudTh>Quantity</MudTh>
+            <MudTh>Borrowed At</MudTh>
+            <MudTh>Returned At</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Book">@context.Book?.Title</MudTd>
+            <MudTd DataLabel="User">@context.User?.Email</MudTd>
+            <MudTd DataLabel="Quantity">@context.Quantity</MudTd>
+            <MudTd DataLabel="Borrowed At">@context.BorrowedAt.ToLocalTime().ToString("g")</MudTd>
+            <MudTd DataLabel="Returned At">@context.ReturnedAt?.ToLocalTime().ToString("g")</MudTd>
+            <MudTd DataLabel="Status">
+                @if (context.ReturnedAt == null)
+                {
+                    <MudChip T="string" Color="Color.Warning" Size="Size.Small">Active</MudChip>
+                }
+                else
+                {
+                    <MudChip T="string" Color="Color.Success" Size="Size.Small">Returned</MudChip>
+                }
+            </MudTd>
+            <MudTd DataLabel="Actions">
+                @if (context.ReturnedAt == null)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="@(() => ReturnBook(context.Id))">Return</MudButton>
+                }
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No borrows found.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<Borrow> _borrows = new();
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBorrows();
+    }
+
+    private async Task LoadBorrows()
+    {
+        _loading = true;
+        _borrows = await BorrowService.GetBorrowsAsync();
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private async Task OpenCreateBorrowDialog()
+    {
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<CreateBorrowDialog>("New Book Borrow", options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadBorrows();
+        }
+    }
+
+    private async Task ReturnBook(int id)
+    {
+        _loading = true;
+        try 
+        {
+            await BorrowService.ReturnBookAsync(id);
+            Snackbar.Add("Book returned successfully", Severity.Success);
+            _borrows = new(); // Clear list to force refresh
+            await LoadBorrows();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+            _loading = false;
+        }
+    }
+}

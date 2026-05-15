@@ -1,0 +1,43 @@
+@using MudBlazor
+@using LibraryManagementSystem.Features.Data.Models
+
+<MudDialog>
+    <DialogContent>
+        <EditForm Model="@_model" OnValidSubmit="HandleSubmit">
+            <DataAnnotationsValidator />
+            <MudTextField T="string" Label="Author Name" @bind-Value="_model.Name" For="@(() => _model.Name)" Variant="Variant.Outlined" Class="mb-4" />
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="HandleSubmit">@(_isEdit ? "Update" : "Add")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public Author? Author { get; set; }
+
+    private Author _model = new();
+    private bool _isEdit => Author != null;
+
+    protected override void OnInitialized()
+    {
+        if (_isEdit && Author != null)
+        {
+            _model = new Author
+            {
+                Id = Author.Id,
+                Name = Author.Name,
+                CreatedAt = Author.CreatedAt
+            };
+        }
+    }
+
+    private void HandleSubmit()
+    {
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}
